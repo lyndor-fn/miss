@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Receipt, Pill, FileText, Plus, Trash2, Download, RotateCcw } from 'lucide-react';
-import jsPDF from 'jspdf';
+import type jsPDF from 'jspdf';
 
 import { DoctorHeader } from './components/DoctorHeader';
 import { PatientForm } from './components/PatientForm';
@@ -42,14 +42,24 @@ export default function App() {
   const [prescriptionPatientInfo, setPrescriptionPatientInfo] = useState<PatientInfo>(createInitialPatient);
   const [bulletinPatientInfo, setBulletinPatientInfo] = useState<PatientInfo>(createInitialPatient);
   const [invoiceItems, setInvoiceItems] = useState<InvoiceItem[]>([]);
+  const [invoiceDiscountPercentage, setInvoiceDiscountPercentage] = useState(0);
   const [medications, setMedications] = useState<Medication[]>([]);
   const [bulletinItems, setBulletinItems] = useState<string[]>([]);
   const [bulletinDiagnosis, setBulletinDiagnosis] = useState('');
+  const bulletinDiagnosisRef = useRef<HTMLDivElement>(null);
   const [invoiceSignature, setInvoiceSignature] = useState<string | null>(null);
   const [prescriptionSignature, setPrescriptionSignature] = useState<string | null>(null);
   const [bulletinSignature, setBulletinSignature] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
   const doctorInfo = DEFAULT_DOCTOR;
+
+  useEffect(() => {
+    if (activeTab !== 'bulletin' || !bulletinDiagnosisRef.current) return;
+
+    if (bulletinDiagnosisRef.current.textContent !== bulletinDiagnosis) {
+      bulletinDiagnosisRef.current.textContent = bulletinDiagnosis;
+    }
+  }, [activeTab, bulletinDiagnosis]);
 
   const createId = () => {
     if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -220,6 +230,7 @@ export default function App() {
     if (activeTab === 'invoice') {
       setInvoicePatientInfo(createInitialPatient());
       setInvoiceItems([]);
+      setInvoiceDiscountPercentage(0);
       setInvoiceSignature(null);
       return;
     }
@@ -234,11 +245,22 @@ export default function App() {
     setBulletinPatientInfo(createInitialPatient());
     setBulletinItems([]);
     setBulletinDiagnosis('');
+    if (bulletinDiagnosisRef.current) {
+      bulletinDiagnosisRef.current.textContent = '';
+    }
     setBulletinSignature(null);
   };
 
-  const calculateTotal = () => {
+  const calculateSubtotal = () => {
     return invoiceItems.reduce((acc, item) => acc + item.quantity * item.price, 0);
+  };
+
+  const calculateDiscountAmount = () => {
+    return Math.round(calculateSubtotal() * invoiceDiscountPercentage / 100);
+  };
+
+  const calculateTotal = () => {
+    return Math.max(calculateSubtotal() - calculateDiscountAmount(), 0);
   };
 
   const buildFileName = () => {
@@ -250,7 +272,8 @@ export default function App() {
     ].join('_');
   };
 
-  const buildPdf = () => {
+  const buildPdf = async () => {
+    const { default: jsPDF } = await import('jspdf');
     const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4', compress: true });
     const title = getDocumentTitle();
 
@@ -417,7 +440,19 @@ export default function App() {
         y += rowHeight;
       });
 
-      y = ensureSpace(y, 20, addHeader);
+      y = ensureSpace(y, invoiceDiscountPercentage > 0 ? 34 : 20, addHeader);
+
+      if (invoiceDiscountPercentage > 0) {
+        pdf.setTextColor(...PDF_COLORS.black);
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(11);
+        pdf.text('Sous-total', 146, y + 7, { align: 'right' });
+        pdf.text(`${calculateSubtotal().toLocaleString('fr-FR')} FCFA`, 190, y + 7, { align: 'right' });
+        pdf.text(`Reduction (${invoiceDiscountPercentage}%)`, 146, y + 15, { align: 'right' });
+        pdf.text(`-${calculateDiscountAmount().toLocaleString('fr-FR')} FCFA`, 190, y + 15, { align: 'right' });
+        y += 14;
+      }
+
       pdf.setDrawColor(...PDF_COLORS.blue);
       pdf.rect(118, y + 4, 28, 12);
       pdf.setFillColor(...PDF_COLORS.blue);
@@ -576,7 +611,7 @@ export default function App() {
 
     try {
       setIsGeneratingPdf(true);
-      const pdf = buildPdf();
+      const pdf = await buildPdf();
       await savePdf(pdf, buildFileName());
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') {
@@ -592,8 +627,8 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen pb-24 max-w-md mx-auto relative overflow-x-hidden">
-      <div className="p-4 pt-8">
+    <div className="app-shell min-h-screen pb-24 max-w-md mx-auto relative overflow-x-hidden">
+      <div className="print-document p-4 pt-8">
         <DoctorHeader info={doctorInfo} date={currentPatientInfo.date} />
 
         <AnimatePresence mode="wait">
@@ -649,9 +684,38 @@ export default function App() {
                       </div>
                     ))}
                   </div>
-                  <div className="p-4 bg-medical-cyan/10 flex justify-between items-center">
-                    <span className="text-xs uppercase font-bold text-medical-blue">Total</span>
-                    <span className="text-lg font-bold text-medical-blue">{calculateTotal().toLocaleString()} FCFA</span>
+                  <div className="p-4 bg-medical-cyan/10 space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <label className="text-xs uppercase font-bold text-medical-blue whitespace-nowrap">Reduction (%)</label>
+                      <input
+                        type="number"
+                        min="0"
+                        max="100"
+                        value={invoiceDiscountPercentage}
+                        onChange={(e) => {
+                          const value = parseFloat(e.target.value) || 0;
+                          setInvoiceDiscountPercentage(Math.min(Math.max(value, 0), 100));
+                        }}
+                        className="w-24 text-right text-sm outline-none bg-white/80 border border-medical-blue/10 rounded-lg px-3 py-2"
+                        placeholder="0"
+                      />
+                    </div>
+                    {invoiceDiscountPercentage > 0 && (
+                      <div className="space-y-1 text-xs text-medical-slate/70">
+                        <div className="flex justify-between">
+                          <span>Sous-total</span>
+                          <span>{calculateSubtotal().toLocaleString()} FCFA</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Reduction</span>
+                          <span>-{calculateDiscountAmount().toLocaleString()} FCFA</span>
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs uppercase font-bold text-medical-blue">Total</span>
+                      <span className="text-lg font-bold text-medical-blue">{calculateTotal().toLocaleString()} FCFA</span>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -731,11 +795,15 @@ export default function App() {
                   ))}
                   <div className="pt-4">
                     <label className="text-[10px] uppercase font-bold text-medical-blue block mb-1">Diagnostic</label>
-                    <textarea
-                      value={bulletinDiagnosis}
-                      onChange={(e) => setBulletinDiagnosis(e.target.value)}
-                      className="w-full text-sm font-hand text-lg bg-medical-bg/50 rounded-lg p-2 outline-none focus:ring-1 focus:ring-medical-blue/20 min-h-[80px]"
-                      placeholder="Visite médicale annuelle..."
+                    <div
+                      ref={bulletinDiagnosisRef}
+                      contentEditable
+                      suppressContentEditableWarning
+                      role="textbox"
+                      aria-label="Diagnostic"
+                      data-placeholder="Visite médicale annuelle..."
+                      onInput={(e) => setBulletinDiagnosis(e.currentTarget.textContent ?? '')}
+                      className="lined-writing-area w-full font-hand text-lg rounded-lg p-2 outline-none focus:ring-1 focus:ring-medical-blue/20 min-h-[96px]"
                     />
                   </div>
                 </div>
@@ -746,7 +814,7 @@ export default function App() {
               <SignatureCanvas onSave={saveActiveSignature} onClear={clearActiveSignature} />
             </div>
 
-            <div className="grid grid-cols-2 gap-3 pt-6">
+            <div className="screen-toolbar print-hidden grid grid-cols-2 gap-3 pt-6">
               <button
                 type="button"
                 onClick={generatePDF}
@@ -767,7 +835,7 @@ export default function App() {
         </AnimatePresence>
       </div>
 
-      <nav className="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-medical-blue/5 px-4 py-3 flex justify-around items-center z-50 shadow-lg">
+      <nav className="app-bottom-nav fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-medical-blue/5 px-4 py-3 flex justify-around items-center z-50 shadow-lg">
         <button
           type="button"
           onClick={() => setActiveTab('invoice')}
