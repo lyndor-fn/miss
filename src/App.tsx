@@ -263,6 +263,12 @@ export default function App() {
     return Math.max(calculateSubtotal() - calculateDiscountAmount(), 0);
   };
 
+  const formatPdfNumber = (value: number) => {
+    return Math.round(value)
+      .toString()
+      .replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+  };
+
   const buildFileName = () => {
     return [
       getDocumentTypeLabel(),
@@ -276,6 +282,19 @@ export default function App() {
     const { default: jsPDF } = await import('jspdf');
     const pdf = new jsPDF({ orientation: 'p', unit: 'mm', format: 'a4', compress: true });
     const title = getDocumentTitle();
+
+    const fitTextRight = (text: string, rightX: number, y: number, maxWidth: number, baseFontSize: number) => {
+      let fontSize = baseFontSize;
+      pdf.setFontSize(fontSize);
+
+      while (fontSize > 8 && pdf.getTextWidth(text) > maxWidth) {
+        fontSize -= 0.5;
+        pdf.setFontSize(fontSize);
+      }
+
+      pdf.text(text, rightX, y, { align: 'right' });
+      pdf.setFontSize(baseFontSize);
+    };
 
     const ensureSpace = (currentY: number, neededHeight: number, redraw?: () => number) => {
       if (currentY + neededHeight <= CONTENT_LIMIT_Y) {
@@ -378,7 +397,7 @@ export default function App() {
 
     const addInvoiceTableHeader = (startY: number) => {
       const x = PAGE_MARGIN;
-      const widths = [92, 18, 28, 42];
+      const widths = [86, 18, 34, 42];
 
       pdf.setFillColor(...PDF_COLORS.blue);
       pdf.setTextColor(255, 255, 255);
@@ -400,7 +419,7 @@ export default function App() {
 
     const addInvoiceDocument = () => {
       const x = PAGE_MARGIN;
-      const widths = [92, 18, 28, 42];
+      const widths = [86, 18, 34, 42];
       let y = addHeader();
       y = addInvoiceTableHeader(y);
 
@@ -413,7 +432,7 @@ export default function App() {
       }))] : rows;
 
       visibleRows.forEach((item, index) => {
-        const descriptionLines = pdf.splitTextToSize(item.description || ' ', 84) as string[];
+        const descriptionLines = pdf.splitTextToSize(item.description || ' ', widths[0] - 8) as string[];
         const rowHeight = Math.max(10, descriptionLines.length * 5 + 4);
 
         y = ensureSpace(y, rowHeight + 16, () => addInvoiceTableHeader(addHeader()));
@@ -434,8 +453,20 @@ export default function App() {
         pdf.setFontSize(12);
         pdf.text(descriptionLines, x + 3, y + 6);
         pdf.text(item.description ? String(item.quantity) : '', x + widths[0] + widths[1] / 2, y + 6, { align: 'center' });
-        pdf.text(item.description ? item.price.toLocaleString('fr-FR') : '', x + widths[0] + widths[1] + widths[2] / 2, y + 6, { align: 'center' });
-        pdf.text(item.description ? (item.quantity * item.price).toLocaleString('fr-FR') : '', x + widths[0] + widths[1] + widths[2] + widths[3] - 3, y + 6, { align: 'right' });
+        fitTextRight(
+          item.description ? formatPdfNumber(item.price) : '',
+          x + widths[0] + widths[1] + widths[2] - 3,
+          y + 6,
+          widths[2] - 6,
+          12
+        );
+        fitTextRight(
+          item.description ? formatPdfNumber(item.quantity * item.price) : '',
+          x + widths[0] + widths[1] + widths[2] + widths[3] - 3,
+          y + 6,
+          widths[3] - 6,
+          12
+        );
 
         y += rowHeight;
       });
@@ -447,9 +478,9 @@ export default function App() {
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(11);
         pdf.text('Sous-total', 146, y + 7, { align: 'right' });
-        pdf.text(`${calculateSubtotal().toLocaleString('fr-FR')} FCFA`, 190, y + 7, { align: 'right' });
+        fitTextRight(`${formatPdfNumber(calculateSubtotal())} FCFA`, 190, y + 7, 42, 11);
         pdf.text(`Reduction (${invoiceDiscountPercentage}%)`, 146, y + 15, { align: 'right' });
-        pdf.text(`-${calculateDiscountAmount().toLocaleString('fr-FR')} FCFA`, 190, y + 15, { align: 'right' });
+        fitTextRight(`-${formatPdfNumber(calculateDiscountAmount())} FCFA`, 190, y + 15, 42, 11);
         y += 14;
       }
 
@@ -462,9 +493,11 @@ export default function App() {
       pdf.setFontSize(12);
       pdf.text('Total', 132, y + 12, { align: 'center' });
 
+      pdf.setDrawColor(...PDF_COLORS.blue);
+      pdf.rect(146, y + 4, 44, 12);
       pdf.setTextColor(...PDF_COLORS.black);
-      pdf.setFontSize(14);
-      pdf.text(`${calculateTotal().toLocaleString('fr-FR')} FCFA`, 190, y + 12, { align: 'right' });
+      pdf.setFont('helvetica', 'bold');
+      fitTextRight(`${formatPdfNumber(calculateTotal())} FCFA`, 187, y + 12, 38, 14);
 
       addFooter();
     };
@@ -662,7 +695,7 @@ export default function App() {
                           value={item.description}
                           onChange={(e) => updateInvoiceItem(item.id, 'description', e.target.value)}
                           placeholder="Désignation"
-                          className="w-full text-sm font-hand text-lg outline-none bg-transparent border-b border-dotted border-medical-slate/20"
+                          className="w-full font-hand text-lg outline-none bg-transparent border-b border-dotted border-medical-slate/20"
                         />
                         <div className="flex gap-3">
                           <input
@@ -803,7 +836,7 @@ export default function App() {
                       aria-label="Diagnostic"
                       data-placeholder="Visite médicale annuelle..."
                       onInput={(e) => setBulletinDiagnosis(e.currentTarget.textContent ?? '')}
-                      className="lined-writing-area w-full font-hand text-lg rounded-lg p-2 outline-none focus:ring-1 focus:ring-medical-blue/20 min-h-[96px]"
+                      className="lined-writing-area w-full font-hand text-lg rounded-lg p-2 outline-none focus:ring-1 focus:ring-medical-blue/20 min-h-24"
                     />
                   </div>
                 </div>
