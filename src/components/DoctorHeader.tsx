@@ -26,8 +26,14 @@ export const DoctorHeader: React.FC<DoctorHeaderProps> = ({ info, date }) => {
           <p className="text-medical-green font-semibold text-sm">
             {info.specialty}
           </p>
-          <p className="text-medical-blue font-bold text-sm mt-1">
-            {info.phone}
+          <p className="text-medical-slate text-xs font-medium mt-1">
+            {info.qualification}
+          </p>
+          <p className="text-medical-slate text-xs">
+            {info.services}
+          </p>
+          <p className="text-medical-blue font-bold text-xs mt-1">
+            {info.phone} / {info.email}
           </p>
         </div>
         <div className="flex-1 pl-4 flex flex-col justify-center h-full">

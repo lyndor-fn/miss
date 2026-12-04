@@ -1,7 +1,10 @@
 export interface DoctorInfo {
   name: string;
   specialty: string;
+  qualification: string;
+  services: string;
   phone: string;
+  email: string;
 }
 
 export interface PatientInfo {

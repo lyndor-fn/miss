@@ -11,9 +11,12 @@ import { DoctorInfo, PatientInfo, InvoiceItem, Medication } from './types';
 type ActiveTab = 'invoice' | 'prescription' | 'bulletin';
 
 const DEFAULT_DOCTOR: DoctorInfo = {
-  name: 'Dr. ROKHAYA DIOP',
-  specialty: 'Médecin généraliste',
-  phone: '+221 774474590',
+  name: 'Dr Rokhaya DIOP',
+  specialty: 'Médecin Santé au Travail',
+  qualification: 'Médecin généraliste N°3168A',
+  services: 'Consultations et soins à domicile',
+  phone: '77 447 45 90',
+  email: 'rokhajaya@gmail.com',
 };
 
 const PAGE_WIDTH = 210;
@@ -311,16 +314,18 @@ export default function App() {
       pdf.setLineWidth(0.5);
 
       pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(20);
+      pdf.setFontSize(18);
       pdf.text(doctorInfo.name, PAGE_MARGIN, 20);
 
       pdf.setTextColor(...PDF_COLORS.green);
-      pdf.setFontSize(14);
+      pdf.setFontSize(11);
       pdf.text(doctorInfo.specialty, PAGE_MARGIN, 29);
 
       pdf.setTextColor(...PDF_COLORS.blue);
-      pdf.setFontSize(15);
-      pdf.text(doctorInfo.phone, PAGE_MARGIN, 38);
+      pdf.setFontSize(10);
+      pdf.text(doctorInfo.qualification, PAGE_MARGIN, 33);
+      pdf.text(doctorInfo.services, PAGE_MARGIN, 39);
+      pdf.text(`${doctorInfo.phone} / ${doctorInfo.email}`, PAGE_MARGIN, 45);
 
       pdf.line(100, 14, 100, 44);
 
@@ -332,28 +337,28 @@ export default function App() {
       pdf.setFontSize(12);
       pdf.text('DATE :', labelX, 20);
       pdf.text('NOM :', labelX, 31);
-      pdf.text('PRENOM :', PAGE_MARGIN, 49);
+      pdf.text('PRENOM :', PAGE_MARGIN, 54);
 
       pdf.setFont('helvetica', 'normal');
       pdf.setTextColor(...PDF_COLORS.black);
       pdf.setFontSize(15);
       pdf.text(formatPatientDate(currentPatientInfo.date), valueX, 20);
       pdf.text(currentPatientInfo.lastName || ' ', valueX, 31);
-      pdf.text(currentPatientInfo.firstName || ' ', 45, 49);
+      pdf.text(currentPatientInfo.firstName || ' ', 45, 54);
 
       pdf.setDrawColor(120, 120, 120);
       pdf.setLineDashPattern([1.2, 1.2], 0);
       pdf.line(valueX, 22, lineEndX, 22);
       pdf.line(valueX, 33, lineEndX, 33);
-      pdf.line(45, 51, lineEndX, 51);
+      pdf.line(45, 56, lineEndX, 56);
       pdf.setLineDashPattern([], 0);
 
       pdf.setTextColor(...PDF_COLORS.green);
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(22);
-      pdf.text(title, PAGE_WIDTH / 2, 65, { align: 'center' });
+      pdf.text(title, PAGE_WIDTH / 2, 70, { align: 'center' });
 
-      return 76;
+      return 81;
     };
 
     const addFooter = () => {
