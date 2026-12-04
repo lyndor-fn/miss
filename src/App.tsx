@@ -364,17 +364,6 @@ export default function App() {
     const addFooter = () => {
       const footerTop = 241;
 
-      pdf.setDrawColor(170, 226, 198);
-      pdf.setFillColor(255, 255, 255);
-      pdf.setLineWidth(0.8);
-      pdf.circle(32, footerTop + 20, 17, 'S');
-      pdf.setFillColor(...PDF_COLORS.blue);
-      pdf.circle(32, footerTop + 20, 10, 'F');
-      pdf.setTextColor(...PDF_COLORS.green);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(22);
-      pdf.text('+', 32, footerTop + 23, { align: 'center' });
-
       pdf.setDrawColor(...PDF_COLORS.blue);
       pdf.roundedRect(116, footerTop, 70, 18, 2, 2);
       pdf.setTextColor(...PDF_COLORS.blue);
